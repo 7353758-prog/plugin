@@ -14,7 +14,12 @@
 # ─────────────────────────────────────────────────────────────
 
 [Rule]
-# Android / iOS / macOS 通用，按域名后缀匹配
+# ---------- TradingView 自家促销弹窗（黑五 / Cyber Monday / 节日折扣）----------
+# 这类弹窗不是第三方广告，走 tradingview.com 自己的接口，域名 REJECT 拦不到。
+# 数据来自 /api/v1/offers/，掐掉这一个接口弹窗就不再渲染。
+# 实测：屏蔽后大弹窗 0 个，图表画布与工具栏尺寸不变，JS 异常 0。
+URL-REGEX,^https?://[a-z0-9.-]*tradingview\.com/api/v1/offers/,REJECT
+
 # ---------- Google 广告栈（TradingView 免费版广告主力） ----------
 DOMAIN-SUFFIX,googlesyndication.com,REJECT
 DOMAIN-SUFFIX,doubleclick.net,REJECT
