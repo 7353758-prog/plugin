@@ -13,12 +13,12 @@ hostname = tradingview.com, *.tradingview.com
 
 [Script]
 # user / limits / permissions 等 JSON 接口
-http-response ^https?://(www|cn)\.tradingview\.com/api/ script-path=SCRIPT_URL, requires-body=true, max-size=10485760, timeout=30, tag=TV会员-API
+http-response ^https?://(www|cn)\.tradingview\.com/api/ script-path=https://raw.githubusercontent.com/7353758-prog/Plugin/main/tv_pro_loon.js, requires-body=true, max-size=10485760, timeout=30, tag=TV会员-API
 
 # 图表页与首页（内联引导数据）—— 只匹配文档，避免命中静态资源
-http-response ^https?://(www|cn)\.tradingview\.com/(chart|symbols|market|u|ideas)/ script-path=SCRIPT_URL, requires-body=true, max-size=20971520, timeout=30, tag=TV会员-页面
+http-response ^https?://(www|cn)\.tradingview\.com/(chart|symbols|market|u|ideas)/ script-path=https://raw.githubusercontent.com/7353758-prog/Plugin/main/tv_pro_loon.js, requires-body=true, max-size=20971520, timeout=30, tag=TV会员-页面
 
-http-response ^https?://(www|cn)\.tradingview\.com/?(\?.*)?$ script-path=SCRIPT_URL, requires-body=true, max-size=20971520, timeout=30, tag=TV会员-首页
+http-response ^https?://(www|cn)\.tradingview\.com/?(\?.*)?$ script-path=https://raw.githubusercontent.com/7353758-prog/Plugin/main/tv_pro_loon.js, requires-body=true, max-size=20971520, timeout=30, tag=TV会员-首页
 
 [Rule]
 # 这两条是原「去广告」模块的内容，需要的话取消注释或单独安装
