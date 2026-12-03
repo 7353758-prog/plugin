@@ -1,77 +1,154 @@
-#!name=TradingView 去广告 + 会员解锁
-#!desc=1) 规则层 REJECT 广告网络；2) 脚本层给页面注入运行时补丁，把 permissions / features 换成恒真代理，并改写 pro_plan / is_pro / limits。
+#!name=TradingView 去广告
+#!desc=拦截 Google Ad Manager(safeframe)、doubleclick、ladsp(阿里妈妈)、adsterra 等广告网络。纯规则实现，不需要 MITM、不需要装证书、不修改任何网页内容，因此不会影响界面和功能。
 #!author=WorkBuddy
-#!system=mac,ios
-#!category=工具
-#!homepage=https://github.com/7353758-prog/Plugin
+#!system=ios,mac
+#!category=广告拦截
 
-# ───────────────────────────────────────────────────────────
-# 安装步骤
-#   1. 本文件与 tv_pro_loon.js 放在同一仓库，
-#      把下面 3 处 SCRIPT_URL 换成该 js 的 https 地址
-#   2. Loon 开启 MITM，安装并信任 Loon 根证书（钥匙串里要设「始终信任」）
-#   3. 启用本模块 → 完全退出 TradingView → 重新打开
+# ─────────────────────────────────────────────────────────────
+# 用法：Loon → 配置 → 插件 → 添加本文件，启用即可。
+#       MITM 请保持关闭（本模块不需要，且关掉可恢复正常的证书校验）。
+#       客户端需要完全退出（⌘Q）再打开，Electron 启动时才读系统代理。
 #
-# 关键：v1 只做响应文本替换，改不动空的 permissions 对象，所以看着没解锁。
-#       v2 改为往 HTML 里注入运行时补丁，才能覆盖「服务端没下发的键」。
-# ───────────────────────────────────────────────────────────
+# 说明：只做 DNS/连接层丢弃，不改写任何响应体，
+#       所以不存在「界面元素消失」「功能异常」这类副作用。
+# ─────────────────────────────────────────────────────────────
 
 [Rule]
-# 广告网络（Google Ad Manager / doubleclick / 阿里妈妈 / adsterra 等）
-# 若已启用 kelee 的广告规则，这段可整段注释掉，避免重复匹配
+# Android / iOS / macOS 通用，按域名后缀匹配
+# ---------- Google 广告栈（TradingView 免费版广告主力） ----------
 DOMAIN-SUFFIX,googlesyndication.com,REJECT
-DOMAIN-SUFFIX,googleadservices.com,REJECT
 DOMAIN-SUFFIX,doubleclick.net,REJECT
+DOMAIN-SUFFIX,googleadservices.com,REJECT
 DOMAIN-SUFFIX,googletagservices.com,REJECT
 DOMAIN-SUFFIX,googletagmanager.com,REJECT
+DOMAIN-SUFFIX,google-analytics.com,REJECT
 DOMAIN-SUFFIX,adservice.google.com,REJECT
-DOMAIN-SUFFIX,pagead2.googlesyndication.com,REJECT
-DOMAIN-SUFFIX,tpc.googlesyndication.com,REJECT
-DOMAIN-SUFFIX,safeframe.googlesyndication.com,REJECT
 DOMAIN-SUFFIX,2mdn.net,REJECT
+DOMAIN-SUFFIX,googlesyndication.cn,REJECT
+
+# ---------- 弹窗/弹底 类联盟（“关不掉的窗格”常见来源） ----------
+DOMAIN-SUFFIX,adsterra.com,REJECT
+DOMAIN-SUFFIX,adster.tech,REJECT
+DOMAIN-SUFFIX,popads.net,REJECT
+DOMAIN-SUFFIX,popcash.net,REJECT
+DOMAIN-SUFFIX,propellerads.com,REJECT
+DOMAIN-SUFFIX,onclickads.net,REJECT
+DOMAIN-SUFFIX,adcash.com,REJECT
+DOMAIN-SUFFIX,hilltopads.net,REJECT
+DOMAIN-SUFFIX,mgid.com,REJECT
+DOMAIN-SUFFIX,revcontent.com,REJECT
+DOMAIN-SUFFIX,zedo.com,REJECT
+DOMAIN-SUFFIX,exoclick.com,REJECT
+DOMAIN-SUFFIX,juicyads.com,REJECT
+DOMAIN-SUFFIX,trafficjunky.net,REJECT
+
+# ---------- 国内广告联盟 ----------
+DOMAIN-SUFFIX,ladsp.com,REJECT
+DOMAIN-SUFFIX,tanx.com,REJECT
+DOMAIN-SUFFIX,alimama.com,REJECT
+DOMAIN-SUFFIX,mmstat.com,REJECT
+DOMAIN-SUFFIX,admaster.com.cn,REJECT
+DOMAIN-SUFFIX,miaozhen.com,REJECT
+DOMAIN-SUFFIX,irs01.com,REJECT
+DOMAIN-SUFFIX,mediav.com,REJECT
+DOMAIN-SUFFIX,allyes.com,REJECT
+DOMAIN-SUFFIX,chanet.com.cn,REJECT
+DOMAIN-SUFFIX,adview.cn,REJECT
+DOMAIN-SUFFIX,umeng.com,REJECT
+DOMAIN-SUFFIX,cnzz.com,REJECT
+DOMAIN-SUFFIX,growingio.com,REJECT
+DOMAIN-SUFFIX,convertlab.com,REJECT
+
+# ---------- 国际广告交易平台 / DSP / SSP ----------
 DOMAIN-SUFFIX,amazon-adsystem.com,REJECT
 DOMAIN-SUFFIX,adnxs.com,REJECT
-DOMAIN-SUFFIX,rubiconproject.com,REJECT
-DOMAIN-SUFFIX,pubmatic.com,REJECT
-DOMAIN-SUFFIX,openx.net,REJECT
 DOMAIN-SUFFIX,criteo.com,REJECT
 DOMAIN-SUFFIX,criteo.net,REJECT
 DOMAIN-SUFFIX,taboola.com,REJECT
 DOMAIN-SUFFIX,outbrain.com,REJECT
+DOMAIN-SUFFIX,pubmatic.com,REJECT
+DOMAIN-SUFFIX,rubiconproject.com,REJECT
+DOMAIN-SUFFIX,openx.net,REJECT
 DOMAIN-SUFFIX,smartadserver.com,REJECT
-DOMAIN-SUFFIX,teads.tv,REJECT
 DOMAIN-SUFFIX,3lift.com,REJECT
+DOMAIN-SUFFIX,teads.tv,REJECT
+DOMAIN-SUFFIX,yieldmo.com,REJECT
+DOMAIN-SUFFIX,adform.net,REJECT
 DOMAIN-SUFFIX,casalemedia.com,REJECT
 DOMAIN-SUFFIX,sharethrough.com,REJECT
 DOMAIN-SUFFIX,moatads.com,REJECT
-DOMAIN-SUFFIX,adform.net,REJECT
-DOMAIN-SUFFIX,yieldmo.com,REJECT
-DOMAIN-SUFFIX,inmobi.com,REJECT
-DOMAIN-SUFFIX,adsterra.com,REJECT
-DOMAIN-SUFFIX,adster.tech,REJECT
-DOMAIN-SUFFIX,ladsp.com,REJECT
-DOMAIN-SUFFIX,mmstat.com,REJECT
-DOMAIN-SUFFIX,tanx.com,REJECT
-DOMAIN-SUFFIX,alimama.com,REJECT
-DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT
-DOMAIN-SUFFIX,umeng.com,REJECT
+DOMAIN-SUFFIX,advertising.com,REJECT
 DOMAIN-SUFFIX,adsrvr.org,REJECT
-DOMAIN-SUFFIX,bidswitch.net,REJECT
+DOMAIN-SUFFIX,360yield.com,REJECT
+DOMAIN-SUFFIX,gumgum.com,REJECT
+DOMAIN-SUFFIX,smaato.net,REJECT
+DOMAIN-SUFFIX,doubleverify.com,REJECT
 DOMAIN-SUFFIX,adsafeprotected.com,REJECT
 DOMAIN-SUFFIX,serving-sys.com,REJECT
-DOMAIN-SUFFIX,scorecardresearch.com,REJECT
+DOMAIN-SUFFIX,flashtalking.com,REJECT
+DOMAIN-SUFFIX,innovid.com,REJECT
+DOMAIN-SUFFIX,spotxchange.com,REJECT
+DOMAIN-SUFFIX,tremorhub.com,REJECT
+DOMAIN-SUFFIX,freewheel.tv,REJECT
+DOMAIN-SUFFIX,springserve.com,REJECT
+DOMAIN-SUFFIX,beeswax.io,REJECT
+DOMAIN-SUFFIX,thetradedesk.com,REJECT
+DOMAIN-SUFFIX,bidswitch.net,REJECT
+DOMAIN-SUFFIX,1rx.io,REJECT
+DOMAIN-SUFFIX,adhigh.net,REJECT
+DOMAIN-SUFFIX,zemanta.com,REJECT
+DOMAIN-SUFFIX,sitescout.com,REJECT
+DOMAIN-SUFFIX,turn.com,REJECT
+DOMAIN-SUFFIX,mathtag.com,REJECT
+DOMAIN-SUFFIX,media.net,REJECT
+DOMAIN-SUFFIX,yieldlab.net,REJECT
+DOMAIN-SUFFIX,stickyadstv.com,REJECT
+DOMAIN-SUFFIX,loopme.me,REJECT
+DOMAIN-SUFFIX,sizmek.com,REJECT
+DOMAIN-SUFFIX,nexage.com,REJECT
+DOMAIN-SUFFIX,mobileadtrading.com,REJECT
+DOMAIN-SUFFIX,adition.com,REJECT
+DOMAIN-SUFFIX,nativo.com,REJECT
+DOMAIN-SUFFIX,triplelift.com,REJECT
+DOMAIN-SUFFIX,districtm.io,REJECT
+DOMAIN-SUFFIX,aolcloud.net,REJECT
+DOMAIN-SUFFIX,adap.tv,REJECT
+DOMAIN-SUFFIX,adsymptotic.com,REJECT
+DOMAIN-SUFFIX,krxd.net,REJECT
+DOMAIN-SUFFIX,bluekai.com,REJECT
+DOMAIN-SUFFIX,exelator.com,REJECT
+DOMAIN-SUFFIX,demdex.net,REJECT
+DOMAIN-SUFFIX,omtrdc.net,REJECT
+DOMAIN-SUFFIX,everesttech.net,REJECT
+DOMAIN-SUFFIX,agkn.com,REJECT
+DOMAIN-SUFFIX,rlcdn.com,REJECT
+DOMAIN-SUFFIX,lijit.com,REJECT
+DOMAIN-SUFFIX,crwdcntrl.net,REJECT
+DOMAIN-SUFFIX,tapad.com,REJECT
+DOMAIN-SUFFIX,zeotap.com,REJECT
+DOMAIN-SUFFIX,id5-sync.com,REJECT
+DOMAIN-SUFFIX,inmobi.com,REJECT
+DOMAIN-SUFFIX,bidr.io,REJECT
+DOMAIN-SUFFIX,unityads.unity3d.com,REJECT
+DOMAIN-SUFFIX,applovin.com,REJECT
+DOMAIN-SUFFIX,chartboost.com,REJECT
+DOMAIN-SUFFIX,vungle.com,REJECT
+DOMAIN-SUFFIX,ironsrc.com,REJECT
+DOMAIN-SUFFIX,supersonicads.com,REJECT
+DOMAIN-SUFFIX,fyber.com,REJECT
+DOMAIN-SUFFIX,adcolony.com,REJECT
+DOMAIN-SUFFIX,startapp.com,REJECT
+DOMAIN-SUFFIX,tapjoy.com,REJECT
+DOMAIN-SUFFIX,mobvista.com,REJECT
+DOMAIN-SUFFIX,mintegral.com,REJECT
+DOMAIN-SUFFIX,pangle.io,REJECT
+DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT
 
-[MitM]
-# %APPEND% 是 Loon 插件里追加 MITM 域名的正确写法，
-# 少了它插件里的 hostname 可能不生效
-hostname = %APPEND% tradingview.com, *.tradingview.com
+# ---------- 可选：强制广告走 TCP，防止 QUIC(UDP 443) 绕过规则 ----------
+# 若拦截后仍有零星广告，取消下面这行注释。副作用：所有站点的 QUIC 被禁用，
+# Google 系页面会略慢，属正常现象。
+# AND,((PROTOCOL,UDP),(DEST-PORT,443)),REJECT
 
-[Script]
-# 1) 文档页（HTML）—— 注入运行时补丁，这条是解锁的主力
-http-response ^https?://(www|cn)\.tradingview\.com/($|\?|chart/|symbols/|market/|u/|ideas/|news/|pine/) script-path=https://raw.githubusercontent.com/7353758-prog/Plugin/main/tv_pro_loon.js, requires-body=true, max-size=20971520, timeout=30, tag=TV注入
-
-# 2) 接口（JSON）—— 兜底改写 pro_plan / is_pro / limits
-http-response ^https?://(www|cn)\.tradingview\.com/api/ script-path=https://raw.githubusercontent.com/7353758-prog/Plugin/main/tv_pro_loon.js, requires-body=true, max-size=10485760, timeout=30, tag=TV接口
-
-# 3) 其它业务子域的接口（提醒、画线存储、扫描器等）
-http-response ^https?://(pricealerts|charts-storage|crud-storage|scanner|scanner-backend|pine-facade|notifications|papertrading|portfolio)\.tradingview\.com/ script-path=https://raw.githubusercontent.com/7353758-prog/Plugin/main/tv_pro_loon.js, requires-body=true, max-size=5242880, timeout=30, tag=TV子域
+# ---------- 兜底：未列出的广告联盟走关键字判断 ----------
+# 可选，误伤概率极低但会多一次匹配开销，默认关闭
+# URL-REGEX,^https?://[^/]*(ads?|adserv|advert|doubleclick|popads|banner)[^/]*\.,REJECT
