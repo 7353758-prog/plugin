@@ -1,5 +1,5 @@
 /*
- * TradingView 功能门控 —— Loon / Surge 脚本 v4
+ * TradingView 功能门控 —— Loon / Surge 脚本 v5
  *
  * v3 为什么没解锁（已定位）：v3 只给 featureset 打了补丁，但会员判定根本不走它。
  * 从客户端 bundle 里挖到的真实判定链：
@@ -38,9 +38,9 @@ var budget = 0;
 /* ---------------------------------------------------------------- 页面内补丁 */
 
 function __tvPagePatch() {
-  if (window.__TVPX === 4) return;
-  window.__TVPX = 4;
-  window.__TVPX_MODE = "user";
+  if (window.__TVPX === 5) return;
+  window.__TVPX = 5;
+  window.__TVPX_MODE = "armor";
 
   var PLAN = "pro:pro_premium_expert";
   var LOG = function (m) { try { console.log("[tv-unlock] " + m); } catch (e) {} };
@@ -54,19 +54,44 @@ function __tvPagePatch() {
     }
   }
 
-  // 只写标量字段，绝不替换对象本身
-  function harden(u) {
+  // 会员相关字段的最终返回值
+  var FIELDS = {
+    pro_plan: PLAN,
+    is_pro: true,
+    is_trial: false,
+    is_lite_plan: false,
+    is_expert: true,
+    declared_status: "pro",
+    has_pro_plan: true,
+    pro_plan_expire: 4102444800   // 2100-01-01
+  };
+
+  // 在对象自身上把字段钉成 getter：
+  // 读取恒返回会员值，写入被吞掉。
+  // 这样无论页面是 u.pro_plan = x、Object.assign(u, ...) 还是深拷贝后读取，
+  // 拿到的都是会员值 —— setter 只能拦住 window.user = x 这种整体替换，
+  // 拦不住原地改属性，getter 才拦得住。
+  function armor(u) {
     if (!u || typeof u !== "object") return u;
-    if (u.username === "Guest") return u;   // 未登录/已登出，不动，免得卡住登录流程
+    for (var k in FIELDS) {
+      if (!Object.prototype.hasOwnProperty.call(FIELDS, k)) continue;
+      try {
+        var d = Object.getOwnPropertyDescriptor(u, k);
+        if (d && typeof d.get === "function" && d.get.__tvArmored) continue;  // 已装过
+        var g = (function (val) {
+          var fn = function () { return val; };
+          fn.__tvArmored = true;
+          return fn;
+        })(FIELDS[k]);
+        Object.defineProperty(u, k, {
+          configurable: true,
+          enumerable: true,
+          get: g,
+          set: function () { /* 吞掉任何改写 */ }
+        });
+      } catch (e) {}
+    }
     try {
-      if (u.pro_plan !== PLAN) u.pro_plan = PLAN;
-      u.is_pro = true;
-      u.is_trial = false;
-      u.is_lite_plan = false;
-      u.is_expert = true;
-      u.declared_status = "pro";
-      u.has_pro_plan = true;
-      u.pro_plan_expire = 4102444800;       // 2100-01-01，避免被判过期
       if (u.limits && typeof u.limits === "object" && !Array.isArray(u.limits)) bump(u.limits);
       if (u.permissions && typeof u.permissions === "object" && !Array.isArray(u.permissions)) {
         for (var p in u.permissions) if (typeof u.permissions[p] === "boolean") u.permissions[p] = true;
@@ -76,6 +101,13 @@ function __tvPagePatch() {
       }
     } catch (e) {}
     return u;
+  }
+
+  function harden(u) {
+    if (!u || typeof u !== "object") return u;
+    // 只有明确的匿名访客才跳过，避免误判已登录用户
+    if (u.username === "Guest" && !u.id && !u.session_hash) return u;
+    return armor(u);
   }
 
   // ---- 1. 接管 window.user ----
@@ -111,21 +143,26 @@ function __tvPagePatch() {
       } catch (e) {}
     }
     var od = Object.getOwnPropertyDescriptor(window, "__initialEnabledFeaturesets");
-    if (od && od.value && Array.isArray(od.value)) {
-      for (var i0 = 0; i0 < od.value.length; i0++) store.push(od.value[i0]);
-    }
-    Object.defineProperty(window, "__initialEnabledFeaturesets", {
-      configurable: true, enumerable: true,
-      get: function () { return store; },
-      set: function (v) {
-        try {
-          store.length = 0;
-          if (Array.isArray(v)) for (var i = 0; i < v.length; i++) store.push(v[i]);
-          patchArr(store);
-        } catch (e) {}
+    if (od && typeof od.get === "function") {
+      // 已被接管过，只补方法，别重建 store（否则会把已有元素清空）
+      try { patchArr(window.__initialEnabledFeaturesets); } catch (e) {}
+    } else {
+      if (od && od.value && Array.isArray(od.value)) {
+        for (var i0 = 0; i0 < od.value.length; i0++) store.push(od.value[i0]);
       }
-    });
-    patchArr(store);
+      Object.defineProperty(window, "__initialEnabledFeaturesets", {
+        configurable: true, enumerable: true,
+        get: function () { return store; },
+        set: function (v) {
+          try {
+            store.length = 0;
+            if (Array.isArray(v)) for (var i = 0; i < v.length; i++) store.push(v[i]);
+            patchArr(store);
+          } catch (e) {}
+        }
+      });
+      patchArr(store);
+    }
   } catch (e) {}
 
   // ---- 3. 兜底重刷：覆盖 setter 安装前的赋值，以及原地改字段的情况 ----
@@ -143,38 +180,40 @@ function __tvPagePatch() {
     if (tries >= 120) clearInterval(timer);
   }, 500);
 
-  // ---- 4. 诊断浮层（12 秒后自动消失）----
+  // ---- 4. 诊断浮层（45 秒后自动消失）----
   if (window.__TVSHOW !== 0) try {
     var shown = false;
     var show = function () {
       if (shown) return true;
       var box = document.createElement("div");
       box.setAttribute("style", [
-        "position:fixed", "left:8px", "bottom:8px", "z-index:2147483647",
-        "background:rgba(0,0,0,.78)", "color:#0f0", "font:11px/1.45 monospace",
-        "padding:8px 10px", "border-radius:6px", "pointer-events:none",
-        "white-space:pre", "max-width:80vw"
+        "position:fixed", "left:10px", "bottom:10px", "z-index:2147483647",
+        "background:rgba(0,0,0,.88)", "color:#00ff66", "font:bold 13px/1.6 monospace",
+        "padding:10px 14px", "border-radius:8px", "pointer-events:none",
+        "white-space:pre", "max-width:88vw", "border:1px solid #00ff66"
       ].join(";"));
       var u = window.user || {};
+      var armed = (function () {
+        try { return !!Object.getOwnPropertyDescriptor(u, "pro_plan").get; } catch (e) { return false; }
+      })();
       box.textContent = [
-        "[tv-unlock] " + window.__TVPX_MODE,
+        "[tv-unlock] " + window.__TVPX_MODE + (armed ? "  ARMED" : "  !!NOT ARMED!!"),
         "pro_plan : " + u.pro_plan,
         "is_pro   : " + u.is_pro,
-        "is_trial : " + u.is_trial,
         "is_expert: " + u.is_expert,
         "declared : " + u.declared_status,
-        "user     : " + u.username
+        "user     : " + u.username + (u.id ? "  id=" + u.id : "")
       ].join("\n");
       var host = document.body || document.documentElement;
       if (!host) return false;
       host.appendChild(box);
       shown = true;
-      setTimeout(function () { try { box.remove(); } catch (e) {} }, 12000);
+      setTimeout(function () { try { box.remove(); } catch (e) {} }, 45000);
       return true;
     };
     if (!show()) {
       var t2 = setInterval(function () { if (show()) clearInterval(t2); }, 300);
-      setTimeout(function () { clearInterval(t2); }, 8000);
+      setTimeout(function () { clearInterval(t2); }, 15000);
     }
   } catch (e) {}
 
