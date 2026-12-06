@@ -13,4 +13,4 @@
 http-request https://mgs.cncbinternational.com:8001/mgw.htm script-path=https://raw.githubusercontent.com/7353758-prog/Plugin/main/cncb-update-block.js, requires-body=false, timeout=10, tag=CNCB屏蔽更新
 
 [MITM]
-hostname = %APPEND% mgs.cncbinternational.com
+hostname = %APPEND% mgs.cncbinternational.com, mgs.cncbinternational.com:8001
