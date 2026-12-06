@@ -8,9 +8,15 @@
 # 原理：更新检查走统一网关 POST https://mgs.cncbinternational.com:8001/mgw.htm，
 # 请求头 operation-type 为 alipay.client.updateVersion；只拦截这一项，
 # 其他业务接口原样放行。必须开 MITM 并信任证书，否则脚本看不到请求头、不生效。
+# 规则参考 ImYrS 的信银国际优化插件：cncbinternational.com 显式 DIRECT，
+# 让 Loon 正常处理这条流量，不用开抓包也能拦到。
+
+[Rule]
+URL-REGEX,"https://maas.cncbinternational.com:8002/loggw/logUpload.do",REJECT-DICT-NO-DROP
+DOMAIN-SUFFIX,cncbinternational.com,DIRECT
 
 [Script]
-http-request https://mgs.cncbinternational.com:8001/mgw.htm script-path=https://raw.githubusercontent.com/7353758-prog/Plugin/main/cncb-update-block.js, requires-body=false, timeout=10, tag=CNCB屏蔽更新
+http-request ^https://mgs\.cncbinternational\.com:8001/mgw\.htm(?:\?|$) script-path=https://raw.githubusercontent.com/7353758-prog/Plugin/main/cncb-update-block.js, requires-body=false, timeout=10, tag=CNCB屏蔽更新
 
 [MITM]
-hostname = %APPEND% mgs.cncbinternational.com, mgs.cncbinternational.com:8001
+hostname = %APPEND% maas.cncbinternational.com, mgs.cncbinternational.com
