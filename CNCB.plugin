@@ -1,5 +1,5 @@
 #!name=CNCB 屏蔽更新检查
-#!desc=把 inMotion 发给服务器的版本号改成 6.18.19，让服务器以为已是最新版、不再提示更新。只改 mgw 网关请求头的 x-app-version，其他接口不受影响。需要 MITM + 信任证书。注意：updateVersion 请求的版本号可能在加密请求体里，这版不一定生效，无效时换回 404 拦截版。
+#!desc=拦截中信银行（国际）inMotion 的更新检查（alipay.client.updateVersion），让 App 继续用旧版，不弹更新。只按请求头精确拦截，登录、查询等其他接口不受影响。需要 MITM + 信任证书。改版本号版已实测无效（版本号在加密请求体里），所以用回 404 拦截。
 #!author=WorkBuddy
 #!system=ios,mac
 #!category=工具
